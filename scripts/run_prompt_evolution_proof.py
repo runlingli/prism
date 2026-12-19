@@ -23,8 +23,10 @@ def main() -> None:
         "--output-dir", default=os.path.join("output", "prompt-evolution-proof")
     )
     args = parser.parse_args()
-    os.makedirs(args.output_dir, exist_ok=True)
     dataset_path = args.dataset or DEFAULT_PROMPT_DATASET
+    if not os.path.isfile(dataset_path):
+        parser.error("prompt replay corpus not found. Use --dataset to provide a JSONL file.")
+    os.makedirs(args.output_dir, exist_ok=True)
     database_path = os.path.join(args.output_dir, "prompt-evolution-proof.db")
     if os.path.exists(database_path):
         raise SystemExit(

@@ -75,6 +75,8 @@ Invoke-WebRequest -Headers $headers http://127.0.0.1:8080/v1/tasks/<task-id>/rep
 python -m unittest discover -s tests -v
 ```
 
+`evaluation_data/pr_diff_100.jsonl` 包含 100 个合成 PR 差异，可离线运行受控评测。提示词演进的回放测试需要另行提供 `evaluation_data/prompt_evolution_130.jsonl`。也可使用 `python scripts/run_prompt_evolution_proof.py --dataset <回放数据.jsonl>` 指定自己的标注数据。
+
 ## 模型配置
 
 DeepSeek 官方 API（按 Token 计费）：

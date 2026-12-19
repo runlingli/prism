@@ -32,7 +32,7 @@ DEFAULT_PROMPT_DATASET = os.path.abspath(os.path.join(
 
 
 def load_prompt_evolution_cases(dataset_path: str = DEFAULT_PROMPT_DATASET) -> List[dict]:
-    """Load the checked-in 130-case prompt replay corpus."""
+    """Load the prompt replay corpus from a supplied or default path."""
     return load_jsonl(dataset_path)
 
 
