@@ -2,21 +2,21 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const titles = {
-  overview: "运行总览",
-  review: "发起审查",
-  tasks: "任务中心",
-  skills: "Skill 注册中心",
-  evolution: "演进实验室",
+  overview: "Overview",
+  review: "New Review",
+  tasks: "Review Tasks",
+  skills: "Skills",
+  evolution: "Prompt Evaluation",
 };
 
 const stateLabels = {
-  PENDING: "等待中",
-  PLANNING: "规划中",
-  EXECUTING: "执行中",
-  REVIEWING: "汇总中",
-  SUCCESS: "已完成",
-  FAILED: "失败",
-  CANCELLED: "已取消",
+  PENDING: "Queued",
+  PLANNING: "Planning",
+  EXECUTING: "Running",
+  REVIEWING: "Finalizing",
+  SUCCESS: "Completed",
+  FAILED: "Failed",
+  CANCELLED: "Canceled",
 };
 
 let selectedTask = null;
@@ -32,11 +32,11 @@ function escapeHtml(value) {
 }
 
 function formatTime(value) {
-  if (!value) return "时间未知";
+  if (!value) return "Unknown time";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? String(value)
-    : new Intl.DateTimeFormat("zh-CN", {
+    : new Intl.DateTimeFormat("en-US", {
         month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
       }).format(date);
 }
@@ -60,8 +60,8 @@ async function api(path, options = {}) {
     const plainText = typeof data === "string" && !/<[a-z][\s\S]*>/i.test(data) ? data.trim() : "";
     const message = typeof data === "object"
       ? data.error || data.detail
-      : plainText || `请求失败 (${response.status})`;
-    throw new Error(message || response.statusText || "请求失败");
+      : plainText || `Request failed (${response.status})`;
+    throw new Error(message || response.statusText || "Request failed");
   }
   return data;
 }
@@ -115,12 +115,12 @@ window.addEventListener("hashchange", () => show(location.hash.slice(1), false))
 
 function taskRows(tasks) {
   if (!tasks?.length) {
-    return '<div class="empty-state"><span><b>还没有审查任务</b>提交一个 Diff 开始首次审查</span></div>';
+    return '<div class="empty-state"><span><b>No reviews yet</b>Submit a diff to start a review.</span></div>';
   }
   return tasks.map((task) => {
     const state = String(task.state || "PENDING").toUpperCase();
-    const repository = escapeHtml(task.repository || "未命名仓库");
-    const pr = task.pull_request ? `PR #${escapeHtml(task.pull_request)}` : "手动审查";
+    const repository = escapeHtml(task.repository || "Unnamed repository");
+    const pr = task.pull_request ? `PR #${escapeHtml(task.pull_request)}` : "Manual review";
     return `
       <button class="task-row" data-task="${escapeHtml(task.id)}" type="button">
         <span class="task-main">
@@ -152,21 +152,21 @@ function renderLlmRuntime(llm = {}, runMode = {}) {
   const provider = String(llm.provider || "local");
   const model = String(llm.model || "");
   const detail = failed
-    ? "暂时无法读取模型配置"
+    ? "Unable to load model configuration"
     : enabled
-      ? `${provider} / ${model || "默认模型"}，参与上下文审查与风险判断`
-      : "未配置模型；agentic 审查暂不可用";
-  const state = failed ? "读取失败" : enabled ? "已启用" : "待配置";
+      ? `${provider} / ${model || "Default model"} for contextual review and risk assessment`
+      : "Configure a model to enable multi-agent review.";
+  const state = failed ? "Unavailable" : enabled ? "Enabled" : "Setup required";
   const runtime = failed
-    ? "运行时状态未知"
+    ? "Unknown runtime status"
     : enabled
-      ? `${provider} / ${model || "模型已配置"}`
-      : "agentic / 需要模型配置";
+      ? `${provider} / ${model || "Model configured"}`
+      : "Multi-agent review requires a model";
 
   const chain = $("#execution-chain");
   if (chain) {
-    const scanner = '<div class="agent-step"><b>01</b><span><strong>Tool / Scanner</strong><small>规则、AST 与代码搜索提供事实</small></span><em>事实</em></div>';
-    const gate = '<i class="flow-line"></i><div class="agent-step"><b>03</b><span><strong>Gate</strong><small>格式、证据、置信度与发布门禁</small></span><em class="done">门禁</em></div>';
+    const scanner = '<div class="agent-step"><b>01</b><span><strong>Tool / Scanner</strong><small>Rules, AST analysis, and code search provide evidence.</small></span><em>Evidence</em></div>';
+    const gate = '<i class="flow-line"></i><div class="agent-step"><b>03</b><span><strong>Gate</strong><small>Checks format, evidence, confidence, and release criteria.</small></span><em class="done">Validation</em></div>';
     const llmStep = `<i class="flow-line"></i><div class="agent-step is-active" id="llm-agent-step"><b>02</b><span><strong>4-role LLM Agents</strong><small id="llm-agent-detail">${escapeHtml(detail)}</small></span><em id="llm-agent-state">${escapeHtml(state)}</em></div>`;
     chain.innerHTML = scanner + llmStep + gate;
   }
@@ -207,20 +207,20 @@ async function loadDashboard() {
     const stats = data.stats || {};
     const rate = Math.round(Number(stats.success_rate || 0) * 100);
     $("#stats").innerHTML = [
-      statCard("总任务", stats.tasks_total ?? 0, "累计审查任务", "", "ALL"),
-      statCard("已完成", stats.tasks_success ?? 0, "通过质量门禁", "success", "OK"),
-      statCard("失败", stats.tasks_failed ?? 0, "需要进一步处理", "failed", "ERR"),
-      statCard("成功率", `${rate}%`, "全部任务成功率", "rate", "RATE"),
-      statCard("待处理案例", stats.unresolved_failure_cases ?? 0, "未解决反馈", "feedback", "OPEN"),
-      statCard("活跃 Skills", stats.active_skill_versions ?? 0, "当前生效版本", "skills", "SK"),
+      statCard("Total Reviews", stats.tasks_total ?? 0, "Reviews submitted", "", "ALL"),
+      statCard("Completed", stats.tasks_success ?? 0, "Passed validation", "success", "OK"),
+      statCard("Failed", stats.tasks_failed ?? 0, "Require attention", "failed", "ERR"),
+      statCard("Success Rate", `${rate}%`, "Successful reviews", "rate", "RATE"),
+      statCard("Open Cases", stats.unresolved_failure_cases ?? 0, "Unresolved feedback", "feedback", "OPEN"),
+      statCard("Active Skills", stats.active_skill_versions ?? 0, "Versions in use", "skills", "SK"),
     ].join("");
     $("#recent-tasks").innerHTML = taskRows((data.tasks || []).slice(0, 5));
     bindTasks($("#recent-tasks"));
   } catch (error) {
     renderLlmRuntime({ error: true }, {});
-    $("#system-status").textContent = "服务连接异常";
-    $("#stats").innerHTML = '<div class="empty-state"><span><b>暂时无法读取数据</b>请检查服务状态后重试</span></div>';
-    $("#recent-tasks").innerHTML = '<div class="empty-state"><span>数据加载失败</span></div>';
+    $("#system-status").textContent = "Service unavailable";
+    $("#stats").innerHTML = '<div class="empty-state"><span><b>Unable to load data</b>Check the service status and try again.</span></div>';
+    $("#recent-tasks").innerHTML = '<div class="empty-state"><span>Unable to load data</span></div>';
     toast(error.message);
   }
 }
@@ -233,14 +233,14 @@ async function loadTasks() {
     root.innerHTML = taskRows(data.tasks || []);
     bindTasks(root);
   } catch (error) {
-    root.innerHTML = '<div class="empty-state"><span>任务加载失败</span></div>';
+    root.innerHTML = '<div class="empty-state"><span>Unable to load review tasks</span></div>';
     toast(error.message);
   }
 }
 
 async function openTask(id) {
   show("tasks");
-  $("#task-report").textContent = "正在加载任务报告…";
+  $("#task-report").textContent = "Loading review report…";
   $("#feedback-panel").classList.add("hidden");
   try {
     const task = await api(`/v1/tasks/${encodeURIComponent(id)}`);
@@ -261,16 +261,16 @@ async function openTask(id) {
 }
 
 const feedbackLabels = {
-  false_positive: "误报",
-  missed_issue: "漏报",
-  bad_fix: "坏修复",
-  accepted: "已接受",
+  false_positive: "False Positive",
+  missed_issue: "Missed Issue",
+  bad_fix: "Incorrect Fix",
+  accepted: "Accepted",
 };
 
 function populateFeedbackFindings(findings) {
   const select = $("#feedback-finding");
-  select.innerHTML = '<option value="">不关联已有结论</option>' + findings.map((finding, index) => {
-    const identity = `${finding.rule_id || "未命名规则"} · ${finding.path || "未知文件"}:${finding.line || "?"}`;
+  select.innerHTML = '<option value="">No related finding</option>' + findings.map((finding, index) => {
+    const identity = `${finding.rule_id || "Unnamed rule"} · ${finding.path || "Unknown file"}:${finding.line || "?"}`;
     return `<option value="${index}">${escapeHtml(identity)}</option>`;
   }).join("");
   $("#feedback-result").textContent = "";
@@ -279,31 +279,31 @@ function populateFeedbackFindings(findings) {
 function renderTaskFeedback(cases) {
   const root = $("#task-feedback-history");
   if (!cases.length) {
-    root.innerHTML = '<p class="feedback-empty">尚无反馈。提交后，它会在这里保留并进入后续评测。</p>';
+    root.innerHTML = '<p class="feedback-empty">No feedback yet. Submitted feedback is saved here for future evaluations.</p>';
     return;
   }
-  root.innerHTML = `<p class="list-section-label">本任务反馈</p>${cases.map((item) => {
+  root.innerHTML = `<p class="list-section-label">Feedback for This Review</p>${cases.map((item) => {
     const payload = item.payload || {};
     const finding = payload.finding || {};
     const reference = finding.rule_id
       ? `${finding.rule_id}${finding.path ? ` · ${finding.path}:${finding.line || "?"}` : ""}`
-      : "未关联审查结论";
+      : "No related finding";
     return `<div class="feedback-case">
       <span class="feedback-case-type">${escapeHtml(feedbackLabels[item.category] || item.category)}</span>
-      <span class="feedback-case-copy"><b>${escapeHtml(reference)}</b><small>${escapeHtml(payload.note || "未填写说明")}</small></span>
-      <span class="status ${item.resolved ? "state-success" : "state-pending"}">${item.resolved ? "已解决" : "待评测"}</span>
+      <span class="feedback-case-copy"><b>${escapeHtml(reference)}</b><small>${escapeHtml(payload.note || "No notes provided")}</small></span>
+      <span class="status ${item.resolved ? "state-success" : "state-pending"}">${item.resolved ? "Resolved" : "Pending evaluation"}</span>
     </div>`;
   }).join("")}`;
 }
 
 async function loadTaskFeedback(taskId) {
   const root = $("#task-feedback-history");
-  root.innerHTML = '<p class="feedback-empty">正在读取本任务反馈…</p>';
+  root.innerHTML = '<p class="feedback-empty">Loading feedback…</p>';
   try {
     const data = await api(`/v1/tasks/${encodeURIComponent(taskId)}/feedback`);
     if (selectedTask === taskId) renderTaskFeedback(data.cases || []);
   } catch (error) {
-    root.innerHTML = `<p class="feedback-empty">无法读取反馈历史：${escapeHtml(error.message)}</p>`;
+    root.innerHTML = `<p class="feedback-empty">Unable to load feedback history: ${escapeHtml(error.message)}</p>`;
   }
 }
 
@@ -318,12 +318,12 @@ async function loadSkills() {
       <article class="skill-card">
         <span class="skill-label">${skill.sandboxed ? "SANDBOXED SKILL" : "ACTIVE SKILL"}</span>
         <h3>${escapeHtml(skill.name)}</h3>
-        <p>${escapeHtml(skill.description || "暂无能力描述")}</p>
+        <p>${escapeHtml(skill.description || "No description available")}</p>
         <span class="skill-meta">v${escapeHtml(skill.version)} · ${escapeHtml(skill.source)}</span>
-      </article>`).join("") : '<div class="empty-state"><span><b>尚未加载 Skill</b>扫描目录以加载可用能力</span></div>';
+      </article>`).join("") : '<div class="empty-state"><span><b>No skills loaded</b>Reload the registry to discover available skills.</span></div>';
   } catch (error) {
     renderLlmRuntime({ error: true });
-    root.innerHTML = '<div class="empty-state"><span>Skills 加载失败</span></div>';
+    root.innerHTML = '<div class="empty-state"><span>Unable to load skills</span></div>';
     toast(error.message);
   }
 }
@@ -343,13 +343,13 @@ async function loadFailures() {
           <div class="task-row">
             <span class="task-main"><span class="task-glyph">FC</span><span class="task-copy">
               <span class="task-name">${escapeHtml(feedbackLabels[item.category] || item.category)}</span>
-              <span class="task-meta"><span>${escapeHtml(item.task_id)}</span><span>${escapeHtml((item.payload || {}).note || "无说明")}</span></span>
+              <span class="task-meta"><span>${escapeHtml(item.task_id)}</span><span>${escapeHtml((item.payload || {}).note || "No notes provided")}</span></span>
             </span></span>
-            <span class="status ${item.resolved ? "state-success" : "state-pending"}">${item.resolved ? "已解决" : "待处理"}</span>
+            <span class="status ${item.resolved ? "state-success" : "state-pending"}">${item.resolved ? "Resolved" : "Open"}</span>
           </div>`).join("")
-      : '<div class="empty-state"><span><b>暂无失败反馈</b>系统当前没有未处理案例</span></div>';
+      : '<div class="empty-state"><span><b>No unresolved feedback</b>All reported cases are resolved.</span></div>';
     const historyHtml = runs.length
-      ? `<p class="list-section-label">最近评测</p>${runs.map((run) => `
+      ? `<p class="list-section-label">Recent Evaluations</p>${runs.map((run) => `
           <div class="task-row">
             <span class="task-main"><span class="task-glyph">V${escapeHtml(run.candidate_version)}</span><span class="task-copy">
               <span class="task-name">${escapeHtml(run.decision)}</span>
@@ -359,8 +359,8 @@ async function loadFailures() {
       : "";
     $("#failure-list").innerHTML = failureHtml + historyHtml;
   } catch (error) {
-    $("#evolution-status").textContent = "暂时无法读取评测状态。";
-    $("#failure-list").innerHTML = '<div class="empty-state"><span>反馈加载失败</span></div>';
+    $("#evolution-status").textContent = "Unable to load evaluation status.";
+    $("#failure-list").innerHTML = '<div class="empty-state"><span>Unable to load feedback</span></div>';
     toast(error.message);
   }
 }
@@ -375,8 +375,8 @@ $("#review-form").addEventListener("submit", async (event) => {
   const asyncQuery = values.get("async") ? "?async=true" : "";
   const output = $("#review-result");
   output.classList.remove("empty");
-  output.textContent = "正在提交审查任务…";
-  setButtonBusy(button, true, "正在提交…");
+  output.textContent = "Submitting review…";
+  setButtonBusy(button, true, "Submitting…");
   try {
     const data = await api(`/v1/reviews${asyncQuery}`, {
       method: "POST",
@@ -384,7 +384,7 @@ $("#review-form").addEventListener("submit", async (event) => {
       body: JSON.stringify(body),
     });
     output.textContent = formatJson(data);
-    toast("审查任务已成功提交");
+    toast("Review submitted");
     loadDashboard();
   } catch (error) {
     output.textContent = error.message;
@@ -396,7 +396,7 @@ $("#review-form").addEventListener("submit", async (event) => {
 $("#create-fix").addEventListener("click", async () => {
   if (!selectedTask) return;
   const button = $("#create-fix");
-  setButtonBusy(button, true, "正在创建…");
+  setButtonBusy(button, true, "Creating…");
   try {
     const data = await api(`/v1/tasks/${encodeURIComponent(selectedTask)}/fix`, {
       method: "POST",
@@ -404,7 +404,7 @@ $("#create-fix").addEventListener("click", async () => {
       body: "{}",
     });
     $("#task-report").textContent = formatJson(data);
-    toast("修复分支已创建");
+    toast("Fix branch created");
   } catch (error) {
     toast(error.message);
   } finally {
@@ -416,8 +416,8 @@ $("#feedback-category").addEventListener("change", (event) => {
   const missed = event.target.value === "missed_issue";
   $("#feedback-missed-fields").classList.toggle("hidden", !missed);
   $("#feedback-hint").textContent = missed
-    ? "补充规则和位置可让候选评测学习更精确的检查点。"
-    : "提交后可在本任务和演进实验室查看状态。";
+    ? "A rule and code location help pinpoint the missed issue."
+    : "Track submitted feedback here and in Prompt Evaluation.";
 });
 
 $("#feedback-form").addEventListener("submit", async (event) => {
@@ -439,8 +439,8 @@ $("#feedback-form").addEventListener("submit", async (event) => {
     if (Number.isInteger(line) && line > 0) finding.line = line;
   }
   const output = $("#feedback-result");
-  output.textContent = "正在保存反馈…";
-  setButtonBusy(button, true, "正在提交…");
+  output.textContent = "Saving feedback…";
+  setButtonBusy(button, true, "Submitting…");
   try {
     const data = await api(`/v1/tasks/${encodeURIComponent(selectedTask)}/feedback`, {
       method: "POST",
@@ -451,14 +451,14 @@ $("#feedback-form").addEventListener("submit", async (event) => {
         note: String(values.get("note") || "").trim(),
       }),
     });
-    output.textContent = `${feedbackLabels[data.category] || data.category}已记录；可在演进实验室等待候选评测。`;
+    output.textContent = `${feedbackLabels[data.category] || data.category} recorded. Track its evaluation in Prompt Evaluation.`;
     form.reset();
     $("#feedback-missed-fields").classList.add("hidden");
-    $("#feedback-hint").textContent = "提交后可在本任务和演进实验室查看状态。";
+    $("#feedback-hint").textContent = "Track submitted feedback here and in Prompt Evaluation.";
     await Promise.all([loadTaskFeedback(selectedTask), loadDashboard()]);
-    toast("反馈已记录");
+    toast("Feedback saved");
   } catch (error) {
-    output.textContent = `提交失败：${error.message}`;
+    output.textContent = `Submission failed: ${error.message}`;
   } finally {
     setButtonBusy(button, false);
   }
@@ -466,7 +466,7 @@ $("#feedback-form").addEventListener("submit", async (event) => {
 
 $("#reload-skills").addEventListener("click", async () => {
   const button = $("#reload-skills");
-  setButtonBusy(button, true, "正在扫描…");
+  setButtonBusy(button, true, "Reloading…");
   try {
     await api("/v1/skills/reload", {
       method: "POST",
@@ -474,7 +474,7 @@ $("#reload-skills").addEventListener("click", async () => {
       body: "{}",
     });
     await loadSkills();
-    toast("Skills 已重新加载");
+    toast("Skills reloaded");
   } catch (error) {
     toast(error.message);
   } finally {
@@ -487,7 +487,7 @@ $("#evolution-form").addEventListener("submit", async (event) => {
   const form = event.currentTarget;
   const button = $('button[type="submit"]', form);
   const values = new FormData(form);
-  setButtonBusy(button, true, "正在评测…");
+  setButtonBusy(button, true, "Evaluating…");
   try {
     const data = await api("/v1/evolution/propose", {
       method: "POST",
@@ -496,7 +496,7 @@ $("#evolution-form").addEventListener("submit", async (event) => {
     });
     $("#evolution-result").classList.remove("empty");
     $("#evolution-result").textContent = formatJson(data);
-    toast("新旧版本回放评测已完成");
+    toast("Replay evaluation complete");
     loadFailures();
   } catch (error) {
     toast(error.message);
@@ -507,7 +507,7 @@ $("#evolution-form").addEventListener("submit", async (event) => {
 
 $("#auto-evolve").addEventListener("click", async () => {
   const button = $("#auto-evolve");
-  setButtonBusy(button, true, "正在生成…");
+  setButtonBusy(button, true, "Generating…");
   try {
     const data = await api("/v1/evolution/auto", {
       method: "POST",
@@ -516,7 +516,7 @@ $("#auto-evolve").addEventListener("click", async () => {
     });
     $("#evolution-result").classList.remove("empty");
     $("#evolution-result").textContent = formatJson(data);
-    toast("反馈候选评测已完成");
+    toast("Candidate evaluation complete");
     loadFailures();
   } catch (error) {
     toast(error.message);
@@ -532,7 +532,7 @@ $("#refresh").addEventListener("click", async () => {
   else if (view === "skills") await loadSkills();
   else if (view === "evolution") await loadFailures();
   else await loadDashboard();
-  toast("数据已刷新");
+  toast("Data refreshed");
 });
 
 $("#login-form").addEventListener("submit", async (event) => {
@@ -540,7 +540,7 @@ $("#login-form").addEventListener("submit", async (event) => {
   const form = event.currentTarget;
   const button = $('button[type="submit"]', form);
   const values = new FormData(form);
-  setButtonBusy(button, true, "正在登录…");
+  setButtonBusy(button, true, "Signing in…");
   try {
     const data = await api("/v1/auth/login", {
       method: "POST",
@@ -576,7 +576,8 @@ const diffStats = $("#diff-stats");
 function updateDiffStats() {
   const value = diffInput.value;
   const lines = value ? value.split(/\r?\n/).length : 0;
-  diffStats.textContent = `${lines} 行，${value.length} 字符`;
+  const characters = value.length;
+  diffStats.textContent = `${lines} ${lines === 1 ? "line" : "lines"}, ${characters} ${characters === 1 ? "character" : "characters"}`;
 }
 diffInput.addEventListener("input", updateDiffStats);
 updateDiffStats();

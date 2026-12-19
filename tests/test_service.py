@@ -58,7 +58,7 @@ class ServiceTests(unittest.TestCase):
         task_id = result["task_id"]
 
         feedback = service.record_feedback(
-            task_id, "false_positive", result["report"]["findings"][0], "不是实际风险",
+            task_id, "false_positive", result["report"]["findings"][0], "This is not an actual risk",
         )
 
         self.assertEqual({"recorded": True, "category": "false_positive"}, feedback)

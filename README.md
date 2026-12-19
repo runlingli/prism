@@ -1,29 +1,29 @@
 # PRism PR Reviewer
 
-- 审查统一 diff，输出结构化问题、修复建议和测试建议
-- GitHub `pull_request` webhook（`opened`、`reopened`、`synchronize`）
-- `agentic` 运行模式：Lead、Security、Correctness/Reliability、Critic 多 Agent 协作
-- SQLite 保存任务状态、执行轨迹和最终报告
-- JSON API 与 Markdown 报告
-- webhook HMAC-SHA256 签名校验，以及可选的 GitHub PR 评论回写
-- Web 管理台、任务 Dashboard 与 Prometheus 指标
-- 普通任务采用固定单轮多 Agent 协作（Lead 2 次、双 Worker 各 1 次、Critic 1 次，共 5 次 LLM 调用）；高风险任务最多允许一轮 Worker 返工
-- LLM unified patch、AST/CST、沙箱前后测试对比与仅 Draft PR 的修复闭环
-- PostgreSQL、Redis 生产模式
-- 失败案例回流、提示词评测、版本激活与回滚
-- 自研 Agent Runtime、持久化 checkpoint、执行预算与任务断点续跑
-- 带 Tool Registry、参数 Schema 校验和结构化 Observation 的 Agent Loop
-- 确认反馈的租户/仓库隔离记忆、检索与过期清理
-- Redis Streams ACK、Worker 租约、指数退避重试和死信队列
-- Webhook delivery 幂等、重放时间窗与评论 upsert
-- 用户登录、RBAC、租户/仓库隔离和不可变管理审计
-- 动态 Skill manifest 校验、签名校验和隔离进程沙箱
-- 自动修复后的编译/测试门禁、灰度发布与影子流量
-- OpenTelemetry Trace、Prometheus 指标和持久化告警
+- Reviews unified diffs and produces structured findings, suggested fixes, and tests.
+- Handles GitHub `pull_request` webhooks for `opened`, `reopened`, and `synchronize`.
+- Coordinates Lead, Security, Correctness and Reliability, and Critic agents.
+- Stores task state, execution traces, and reports in SQLite.
+- Exposes a JSON API and Markdown reports.
+- Verifies webhook signatures with HMAC-SHA256 and can post review comments back to GitHub.
+- Provides a web console, a task dashboard, and Prometheus metrics.
+- Makes five model calls for a standard review. The Lead runs twice, two workers run once each, and the Critic runs once. High-risk reviews allow up to one worker revision round.
+- Supports model-generated unified patches, AST/CST edits, and before-and-after tests in a sandbox. Automated fixes go to draft pull requests.
+- Supports PostgreSQL and Redis for production deployments.
+- Uses review feedback to evaluate, activate, and roll back prompt versions.
+- Supports persisted checkpoints, execution budgets, and resuming interrupted tasks.
+- Validates tool arguments against schemas and records structured observations.
+- Isolates confirmed feedback by tenant and repository, supports retrieval, and expires old records.
+- Uses Redis Streams acknowledgments, worker leases, exponential backoff, and a dead-letter queue.
+- Deduplicates webhook deliveries, enforces replay windows, and updates existing review comments.
+- Supports sign-in, role-based access control, tenant and repository isolation, and an immutable administrative audit trail.
+- Validates skill manifests and signatures and isolates skill execution in a separate process.
+- Checks compilation and tests after automated fixes and supports canary and shadow deployments.
+- Emits OpenTelemetry traces, Prometheus metrics, and persisted alerts.
 
-## 快速开始
+## Quick Start
 
-项目使用 Python 3.11。先安装锁定范围内的运行依赖，并在同一个 PowerShell 窗口中配置本地管理员：
+PRism uses Python 3.11. Install the dependencies and configure a local administrator in the same PowerShell session.
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -33,23 +33,23 @@ $bytes = New-Object byte[] 32
 $env:PRISM_AUTH_REQUIRED = 'true'
 $env:PRISM_AUTH_SECRET = [Convert]::ToBase64String($bytes)
 $env:PRISM_BOOTSTRAP_ADMIN_USERNAME = 'admin'
-$env:PRISM_BOOTSTRAP_ADMIN_PASSWORD = '<替换为至少 10 个字符的密码>'
+$env:PRISM_BOOTSTRAP_ADMIN_PASSWORD = '<replace with a password of at least 10 characters>'
 
 python -m prism
 ```
 
-不要直接使用示例占位符作为密码或密钥。环境变量只对当前 PowerShell 及其子进程生效；修改配置后需要停止并重新启动 PRism。服务可以在未配置模型时启动并提供健康检查，但提交审查前必须按下方“模型配置”章节配置模型。
+Replace the placeholders with your own credentials. These variables apply to the current PowerShell session and its child processes. Restart PRism after changing them. The service can start and respond to health checks before a model is configured. Complete [Model Configuration](#model-configuration) before submitting a review.
 
-Bootstrap 管理员只在用户名尚不存在时创建；已有同名用户的密码不会在重启时被覆盖。
+PRism creates the bootstrap administrator only if the username is new. Restarting the service preserves existing passwords.
 
-服务默认监听 `127.0.0.1:8080`。启动后打开 `http://127.0.0.1:8080/`，前端会在业务 API 返回未授权状态后显示登录层。登录状态保存在当前浏览器的 `localStorage` 中；需要重新登录时可以点击退出，或清除站点数据。
+The default address is `http://127.0.0.1:8080/`. The console displays its sign-in dialog after an unauthorized API response and stores the session in browser `localStorage`. Sign out or clear site data to reset the session.
 
-API 调用需要先登录并携带 Bearer Token：
+Sign in and send the returned bearer token with API requests.
 
 ```powershell
 $session = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/v1/auth/login `
   -ContentType 'application/json' `
-  -Body (@{username='admin'; password='<你的密码>'} | ConvertTo-Json)
+  -Body (@{username='admin'; password='<your password>'} | ConvertTo-Json)
 $headers = @{Authorization="Bearer $($session.access_token)"}
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/v1/reviews `
   -Headers $headers `
@@ -62,24 +62,24 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/v1/reviews `
   } | ConvertTo-Json)
 ```
 
-查询任务：
+Retrieve a task and its report.
 
 ```powershell
 Invoke-RestMethod -Headers $headers http://127.0.0.1:8080/v1/tasks/<task-id>
 Invoke-WebRequest -Headers $headers http://127.0.0.1:8080/v1/tasks/<task-id>/report
 ```
 
-运行测试：
+Run the test suite.
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-`evaluation_data/pr_diff_100.jsonl` 包含 100 个合成 PR 差异，可离线运行受控评测。提示词演进的回放测试需要另行提供 `evaluation_data/prompt_evolution_130.jsonl`。也可使用 `python scripts/run_prompt_evolution_proof.py --dataset <回放数据.jsonl>` 指定自己的标注数据。
+`evaluation_data/pr_diff_100.jsonl` contains 100 synthetic pull request diffs for controlled offline evaluation. The prompt evolution replay test requires `evaluation_data/prompt_evolution_130.jsonl`. To evaluate a different annotated dataset, run `python scripts/run_prompt_evolution_proof.py --dataset <replay-data.jsonl>`.
 
-## 模型配置
+## Model Configuration
 
-DeepSeek 官方 API（按 Token 计费）：
+Use the DeepSeek API for token-based billing.
 
 ```powershell
 $env:PRISM_LLM_PROVIDER = 'deepseek'
@@ -87,7 +87,7 @@ $env:PRISM_DEEPSEEK_API_KEY = '<deepseek-api-key>'
 python -m prism
 ```
 
-通过 OpenRouter 使用有速率限制、可用性可能变化的 DeepSeek 免费模型：
+Free DeepSeek models on OpenRouter are subject to rate limits and availability.
 
 ```powershell
 $env:PRISM_LLM_PROVIDER = 'openrouter-deepseek-free'
@@ -95,9 +95,9 @@ $env:PRISM_OPENROUTER_API_KEY = '<openrouter-api-key>'
 python -m prism
 ```
 
-如果指定的免费 DeepSeek 版本下线，可将 `PRISM_LLM_MODEL` 改为 OpenRouter 当前提供的其他 `:free` 模型，或把 Provider 改为 `openrouter-free` 让免费路由自动选择可用模型。
+If the configured free model becomes unavailable, set `PRISM_LLM_MODEL` to an available `:free` model or set the provider to `openrouter-free` to let the free router choose one.
 
-任意其他 OpenAI Chat Completions 兼容端点使用 `custom`：
+Set the provider to `custom` for other OpenAI Chat Completions-compatible endpoints.
 
 ```powershell
 $env:PRISM_LLM_PROVIDER = 'custom'
@@ -106,196 +106,198 @@ $env:PRISM_LLM_API_KEY = '<token>'
 $env:PRISM_LLM_MODEL = '<model-name>'
 ```
 
-密钥只通过环境变量读取，不要提交到仓库。
-
-项目启动时会自动读取项目根目录的 `.env`，也兼容 `prism/.env`；系统环境变量优先于 `.env` 文件。推荐将以下内容写入根目录 `.env`（该文件已被 `.gitignore` 忽略）：
+Supply secrets through the environment and keep them out of Git. PRism loads `.env` in the repository root or `prism/.env`. Environment variables take precedence over either file. Git ignores the root `.env` file.
 
 ```env
 PRISM_LLM_PROVIDER=deepseek
-PRISM_DEEPSEEK_API_KEY=你的真实APIKey
+PRISM_DEEPSEEK_API_KEY=<your API key>
 ```
 
 ## GitHub Webhook
 
-项目使用“GitHub 仓库 Webhook + 公网转发 + fine-grained PAT”接收 PR 事件，不需要创建或安装 GitHub App：
+PRism receives events through a repository webhook. A fine-grained personal access token is optional for public, read-only reviews.
 
 ```text
-GitHub Pull request 事件
+GitHub pull request event
         │
         ▼
-https://<公网域名>/webhooks/github
-        │  公网转发
+https://<public-host>/webhooks/github
+        │ HTTPS tunnel or reverse proxy
         ▼
 http://127.0.0.1:8080/webhooks/github
         │
         ▼
-PRism 创建异步审查任务
+PRism queues a review
 ```
 
-### 1. 配置 PRism
+### 1. Configure PRism
 
-先生成一个 Webhook Secret，并根据需要配置 GitHub fine-grained personal access token：
+Generate a webhook secret and set a fine-grained GitHub token if your workflow needs one.
 
 ```powershell
 $webhookBytes = New-Object byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($webhookBytes)
 $env:PRISM_GITHUB_WEBHOOK_SECRET = [Convert]::ToBase64String($webhookBytes)
 
-# 私有仓库、PR 评论回写或自动修复需要；只审查公开仓库且不回写时可以不配置。
+# Required for private repositories, posted review comments, or automated fixes.
 $env:PRISM_GITHUB_TOKEN = '<GitHub fine-grained PAT>'
 
-# 默认关闭。设为 true 后，审查完成时更新或创建 PR 评论。
+# Enable this to post or update a comment after each review.
 $env:PRISM_AUTO_POST_REVIEW = 'true'
 
 python -m prism
 ```
 
-Webhook Secret 用于验证 GitHub 请求头中的 HMAC-SHA256 签名，不能与登录用的 `PRISM_AUTH_SECRET` 混用。Webhook 请求不携带管理台 Bearer Token；`/webhooks/github` 使用签名而不是用户登录进行认证。
+PRism verifies GitHub's HMAC-SHA256 signature with the webhook secret. Use a separate value for `PRISM_AUTH_SECRET`. The webhook endpoint authenticates requests using the signature, while the console uses bearer tokens.
 
-fine-grained PAT 只授权需要接入的仓库，并按功能授予最小权限：
+Restrict the token to the repositories you plan to review and grant only the permissions required by your workflow.
 
-- 读取私有仓库 PR Diff：`Contents: Read`、`Pull requests: Read`；
-- 回写审查评论：`Pull requests: Read and write`；
-- 创建自动修复分支和提交：`Contents: Read and write`、`Pull requests: Read and write`。
+| Operation | Permissions |
+|---|---|
+| Read private pull request diffs | `Contents: Read` and `Pull requests: Read` |
+| Post review comments | `Pull requests: Read and write` |
+| Create automated fix branches and commits | `Contents: Read and write` and `Pull requests: Read and write` |
 
-只接收 Webhook 但不访问私有仓库、不回写评论且不执行自动修复时，可以不设置 PAT。密钥必须在启动 PRism 前设置，修改后需要重启服务。
+A token is optional if you only receive events and review public repositories without posting comments or creating fixes. Set credentials before starting PRism and restart it after changes.
 
-### 2. 建立公网转发
+### 2. Forward HTTPS Traffic
 
-GitHub 无法访问 `127.0.0.1`，需要把公网 HTTPS 地址转发到本地 `http://127.0.0.1:8080`。任选一种已安装的转发工具，例如：
+GitHub needs a public HTTPS endpoint. For local development, forward traffic to `http://127.0.0.1:8080` with one installed tool.
 
 ```powershell
 # Cloudflare Quick Tunnel
 cloudflared tunnel --url http://127.0.0.1:8080
 
-# 或 ngrok
+# Or use ngrok
 ngrok http 8080
 ```
 
-命令启动后会显示一个形如 `https://example.trycloudflare.com` 或 `https://example.ngrok-free.app` 的公网 HTTPS 地址。保持 PRism 和转发进程同时运行。临时公网地址通常会在转发工具重启后变化，变化后必须同步更新 GitHub Webhook 的 Payload URL。
+The tunnel displays a URL such as `https://example.trycloudflare.com` or `https://example.ngrok-free.app`. Keep the tunnel and PRism running. If the URL changes after a restart, update the webhook payload URL.
 
-上述快捷转发会把 8080 端口上的管理台和 API 一并暴露到公网，因此必须保持 `PRISM_AUTH_REQUIRED=true`，并使用强管理员密码和随机 `PRISM_AUTH_SECRET`。长期部署建议通过反向代理只公开 `/webhooks/github`（以及按需公开 `/health`），不要向公网暴露整个管理台。
+These quick tunnels expose the entire console and API on port 8080. Keep `PRISM_AUTH_REQUIRED=true` and use a strong administrator password and a random `PRISM_AUTH_SECRET`. For longer-lived deployments, use a reverse proxy to publish only `/webhooks/github` and, if needed, `/health`.
 
-### 3. 在 GitHub 仓库中添加 Webhook
+### 3. Add the Repository Webhook
 
-进入目标仓库的 **Settings → Webhooks → Add webhook**，填写：
+In the repository, open **Settings → Webhooks → Add webhook** and configure the following fields.
 
-- **Payload URL**：`https://<公网域名>/webhooks/github`；
-- **Content type**：`application/json`；
-- **Secret**：与 `PRISM_GITHUB_WEBHOOK_SECRET` 完全相同；
-- **SSL verification**：保持启用；
-- **Which events would you like to trigger this webhook?**：选择 **Let me select individual events**，只勾选 **Pull requests**；
-- **Active**：保持勾选。
+| Field | Value |
+|---|---|
+| Payload URL | `https://<public-host>/webhooks/github` |
+| Content type | `application/json` |
+| Secret | The value of `PRISM_GITHUB_WEBHOOK_SECRET` |
+| SSL verification | Enabled |
+| Events | Choose **Let me select individual events** and select **Pull requests** |
+| Active | Enabled |
 
-PRism 会处理 `opened`、`reopened` 和 `synchronize` 三种 PR 动作；其他 `pull_request` 动作会正常接收但被忽略。服务会根据 payload 中的 `diff_url` 下载 Diff，并异步创建审查任务。
+PRism processes `opened`, `reopened`, and `synchronize` actions. It ignores other `pull_request` actions, downloads each accepted pull request diff, and queues a review.
 
-### 4. 验证连接
+### 4. Verify Delivery
 
-先确认本地服务和公网地址都能访问健康检查：
+Check that the health endpoint responds both locally and through the public address.
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8080/health
-Invoke-RestMethod https://<公网域名>/health
+Invoke-RestMethod https://<public-host>/health
 ```
 
-然后新建 PR、重新打开 PR，或向 PR 推送一次提交。在 GitHub 的 **Settings → Webhooks → Recent Deliveries** 中应看到 `/webhooks/github` 返回 `202`；管理台的任务中心随后会出现对应审查任务。如果失败，优先检查公网转发进程是否仍在运行、Payload URL 是否包含 `/webhooks/github`、Secret 是否一致，以及 PAT 是否有目标仓库权限。
+Open or reopen a pull request, or push a commit to an open pull request. In **Settings → Webhooks → Recent Deliveries**, check that `/webhooks/github` returns `202` and that the task appears in the console. If delivery fails, check the tunnel, the webhook path, the signing secret, and the token permissions.
 
-默认只在管理台保存结果。只有 `PRISM_AUTO_POST_REVIEW=true` 时才会向 PR 回写评论。
+By default, PRism stores results in the console. Set `PRISM_AUTO_POST_REVIEW=true` to post comments to the pull request.
 
-自动修复只覆盖可确定安全的规则，例如调试输出、`shell=True` 和硬编码 Python 凭据；结果始终提交到新的 `prism/fix-pr-*` 分支，不直接修改源分支。
+Automated fixes cover supported patterns such as debug output, `shell=True`, and hardcoded Python credentials. PRism commits them to a new `prism/fix-pr-*` branch for review.
 
 ## API
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |---|---|---|
-| `GET` | `/health` | 健康检查 |
-| `POST` | `/v1/auth/login` | 登录并获取租户绑定的短期 Bearer Token |
-| `POST` | `/v1/reviews` | 创建同步审查任务 |
-| `POST` | `/v1/reviews?async=true` | 创建异步审查任务 |
-| `GET` | `/v1/tasks/{id}` | 获取状态、轨迹和报告 |
-| `GET` | `/v1/tasks/{id}/report` | 获取 Markdown 报告 |
-| `GET` | `/v1/tasks/{id}/feedback` | 获取该已完成任务的反馈历史 |
-| `POST` | `/v1/tasks/{id}/fix` | 创建自动修复分支和提交 |
-| `POST` | `/v1/tasks/{id}/feedback` | 回流误报、漏报或坏修复 |
-| `POST` | `/v1/tasks/{id}/cancel` | 请求取消任务 |
-| `POST` | `/v1/tasks/{id}/resume` | 从最近 checkpoint 续跑任务 |
-| `POST` | `/webhooks/github` | 接收 GitHub PR webhook |
-| `POST` | `/v1/skills/reload` | 动态重新加载 Skill |
-| `POST` | `/v1/evolution/auto` | 从失败案例生成并评测提示词版本 |
-| `POST` | `/v1/evolution/propose` | 评测指定提示词候选版本 |
-| `GET/POST` | `/v1/evaluation/cases` | 查询或增加版本化评测样本 |
-| `GET` | `/v1/evolution/status` | 查询模型与评测门禁就绪状态 |
-| `GET` | `/v1/evolution/runs` | 查询持久化的新旧版本评测记录 |
-| `POST` | `/v1/skills/{name}/versions/{version}/activate` | 激活或回滚版本 |
-| `POST` | `/v1/skill-evolution/auto` | 从确认反馈生成、回放并门禁 Skill 候选 |
-| `POST` | `/v1/skill-evolution/propose` | 评测指定 Agent Skill `SKILL.md` artifact |
-| `GET` | `/v1/skill-evolution/status?skill_name={name}` | 查询 Skill 门禁与激活版本 |
-| `GET` | `/v1/skill-evolution/runs` | 查询 Skill 进化运行与指标 |
-| `GET` | `/v1/skill-evolution/{name}/versions` | 查询 Skill artifact 版本链 |
-| `POST` | `/v1/skill-evolution/{name}/versions/{version}/activate` | 激活或回滚 Skill artifact |
-| `GET` | `/metrics` | Prometheus 文本指标 |
-| `GET` | `/api/alerts` | 查询租户告警 |
-| `GET` | `/api/audit` | 查询租户审计日志 |
-| `GET` | `/api/queue/dead-letters` | 查询死信任务 |
-| `POST` | `/v1/queue/dead-letters/replay` | 重放死信任务 |
-| `GET/POST` | `/api/deployments/llm-review`、`/v1/deployments/llm-review` | 查询或配置灰度/影子发布 |
+| `GET` | `/health` | Check service health |
+| `POST` | `/v1/auth/login` | Sign in and get a short-lived, tenant-scoped bearer token |
+| `POST` | `/v1/reviews` | Run a synchronous review |
+| `POST` | `/v1/reviews?async=true` | Queue an asynchronous review |
+| `GET` | `/v1/tasks/{id}` | Get task state, execution trace, and report |
+| `GET` | `/v1/tasks/{id}/report` | Get the Markdown report |
+| `GET` | `/v1/tasks/{id}/feedback` | List feedback for a completed review |
+| `POST` | `/v1/tasks/{id}/fix` | Create and commit to an automated fix branch |
+| `POST` | `/v1/tasks/{id}/feedback` | Submit a false positive, missed issue, or incorrect fix |
+| `POST` | `/v1/tasks/{id}/cancel` | Request cancellation |
+| `POST` | `/v1/tasks/{id}/resume` | Resume from the latest checkpoint |
+| `POST` | `/webhooks/github` | Receive GitHub pull request webhooks |
+| `POST` | `/v1/skills/reload` | Reload skills from the registry |
+| `POST` | `/v1/evolution/auto` | Generate and evaluate a prompt from failure feedback |
+| `POST` | `/v1/evolution/propose` | Evaluate a supplied prompt candidate |
+| `GET/POST` | `/v1/evaluation/cases` | List or add versioned evaluation cases |
+| `GET` | `/v1/evolution/status` | Check model and evaluation readiness |
+| `GET` | `/v1/evolution/runs` | List persisted prompt evaluations |
+| `POST` | `/v1/skills/{name}/versions/{version}/activate` | Activate or roll back a version |
+| `POST` | `/v1/skill-evolution/auto` | Generate and evaluate a skill candidate from confirmed feedback |
+| `POST` | `/v1/skill-evolution/propose` | Evaluate a supplied Agent Skill `SKILL.md` artifact |
+| `GET` | `/v1/skill-evolution/status?skill_name={name}` | Check skill evaluation gates and the active version |
+| `GET` | `/v1/skill-evolution/runs` | List skill evolution runs and metrics |
+| `GET` | `/v1/skill-evolution/{name}/versions` | List skill artifact versions |
+| `POST` | `/v1/skill-evolution/{name}/versions/{version}/activate` | Activate or roll back a skill artifact |
+| `GET` | `/metrics` | Get Prometheus metrics |
+| `GET` | `/api/alerts` | List tenant alerts |
+| `GET` | `/api/audit` | List tenant audit events |
+| `GET` | `/api/queue/dead-letters` | List dead-letter tasks |
+| `POST` | `/v1/queue/dead-letters/replay` | Replay a dead-letter task |
+| `GET/POST` | `/api/deployments/llm-review`, `/v1/deployments/llm-review` | Inspect or configure canary and shadow deployments |
 
-`POST /v1/reviews` 的 `diff` 最大默认 1 MiB；单任务默认最多 8 步、120 秒。可通过环境变量调整，详见 `.env.example`。
+By default, `POST /v1/reviews` accepts up to 1 MiB of diff text. A task has a default budget of eight steps and 120 seconds. See `.env.example` for configuration options.
 
-## 架构
+## Architecture
 
 ```text
 HTTP / GitHub Webhook
         │
         ▼
- ReviewService ── TaskStore(SQLite / PostgreSQL)
+ ReviewService ── TaskStore (SQLite / PostgreSQL)
         │
         ▼
-        ReviewHarness (PRism Runtime / checkpoint / resume / budget / trace)
+        ReviewHarness (runtime, checkpoints, resume, budgets, and tracing)
         │
         ├── DiffParser
-        ├── Redis Streams / ACK / lease / retry / DLQ
-        └── Agentic Lead/Workers
-              ├── Lead：一次任务分配并判定风险；高风险时最多请求一轮返工；最终综合
-              ├── Security Worker：输入/权限/敏感数据/危险调用链
-              ├── Correctness/Reliability Worker：状态/异常/并发/资源/兼容性
-              ├── Critic Worker：一次性盲审、反例与证据挑战
-              └── Gates：格式、证据、置信度和发布门禁
+        ├── Redis Streams (ACK, leases, retries, and dead letters)
+        └── Multi-Agent Review
+              ├── Lead: assigns work, assesses risk, and consolidates findings
+              ├── Security Worker: checks inputs, permissions, and data handling
+              ├── Correctness and Reliability Worker: checks state, failures, and concurrency
+              ├── Critic: independently validates findings against evidence
+              └── Gates: check output format, evidence, confidence, and release criteria
 ```
 
-## Skills 的定位与编写方式
+The Lead can request one revision round for a high-risk review. Workers use repository tools for evidence, and the Critic challenges findings with counterexamples.
 
-`skills/` 下的目录是 Agent Skill 包，不是工具连接器目录。它们目前以审查领域为中心，是因为本项目的产品目标是代码审查；Skill 的职责是把某个领域的判断标准、调查步骤和输出约束注入模型，而不是自己执行 SQL、调用 GitHub 或创建网络连接。
+## Writing Review Skills
 
-一个 Skill 包至少包含一个 `SKILL.md`：
+Each directory under `skills/` defines an Agent Skill for a review domain. A skill supplies review criteria, investigation steps, and output requirements. Workers execute the tools provided by the runtime.
+
+A skill package contains at least a `SKILL.md` file.
 
 ```text
 skills/<skill-name>/
-└── SKILL.md                 # YAML 元数据 + 完整运行指令
+└── SKILL.md                 # YAML metadata and review instructions
 ```
 
-`SKILL.md` 的 frontmatter 由运行时读取：
+The runtime reads these frontmatter fields.
 
-- `name`：必须与目录名一致，且只使用小写字母、数字和连字符；
-- `description`：只用于目录发现和路由，应该短而明确地说明何时启用；
-- `allowed-tools`：该 Skill 允许 worker 使用的工具名集合。它是权限声明，不会安装或连接工具；最终权限还会与角色权限取交集；
+- `name` must match the directory name and use lowercase letters, digits, and hyphens.
+- `description` helps the Lead discover a skill and decide when to use it.
+- `allowed-tools` lists the tools the skill can request. A worker receives only the tools permitted by both the skill and its role.
 
-frontmatter 后的 Markdown 正文才是 Skill 的核心。正文会在 Lead 选中 Skill 后注入对应 worker 的上下文，因此应写成可执行的审查协议，而不是几条标签式提示词。推荐至少包含：任务边界、适用/不适用范围、逐步调查流程、边界条件清单、证据与严重性标准、误报排除规则、修复与验证要求，以及稳定的输出字段。
+The Lead selects a skill and passes its Markdown instructions to the worker. Describe the scope, investigation steps, edge cases, evidence and severity criteria, false positives to rule out, remediation, verification, and output fields.
 
-Skill 可以附带文本资源（例如规范摘录、查询模板或测试清单）。运行时会把资源列入 Skill 包，并仅为已选中的 Skill 注册 `read_skill_resource`；资源不能通过路径穿越或符号链接逃逸出包目录。真正的工具连接由运行时的 `RepositoryToolSuite`、外部集成或插件提供，Skill 只声明“可以使用哪些已经存在的工具”。
-
-运行时流程如下：
+A package may include supporting text resources such as reference excerpts or checklists. The runtime exposes `read_skill_resource` only for selected skills and keeps reads within the package directory. Implementations live in `RepositoryToolSuite`, external integrations, or plugins.
 
 ```text
-磁盘扫描 SKILL.md
-        ↓ 只暴露 name/description 给 Lead
-Lead 选择相关 Skill
-        ↓ 注入 instructions，并收窄 allowed-tools
-Worker 使用仓库工具取证
+Discover SKILL.md
+        ↓ Expose the name and description to the Lead
+Select a review skill
+        ↓ Load its instructions and restrict the available tools
+Worker gathers repository evidence
         ↓
-Finding gate 校验格式、证据、置信度和发布条件
+Validate finding format, evidence, confidence, and release criteria
 ```
 
-因此，把 Skill 内容直接硬编码到全局上下文并不能完全等价：那会让每个任务都携带全部领域规则，增加上下文长度和相互干扰；Skill 机制可以按任务选择、限制工具权限、热加载版本，并通过 `/v1/skill-evolution/*` 做候选评测、门禁和回滚。对于只有一两句、没有独立选择价值的规则，直接放在全局 prompt 更合适；只有当一组规则有清晰边界、需要按场景启用或需要独立演进时，才应该做成 Skill。
+Keep small, shared instructions in the global prompt. A separate skill can have its own scope, tool permissions, versions, and evaluations. Use `/v1/skill-evolution/*` to evaluate candidates, apply release gates, and roll back changes.
 
-本仓库的内置 Skill 已按上述结构补充了完整的 Mission、Review procedure、Checklist、Evidence/severity、Remediation/verification 和 Output contract。新增 Skill 时可复制其中一个目录，再根据领域替换这些章节，并用 `POST /v1/skills/reload` 让新任务加载最新版本。
+The built-in skills include a mission, review procedure, checklist, evidence and severity rules, remediation and verification, and an output contract. Copy a built-in skill as a starting point, adapt it to the new domain, and call `POST /v1/skills/reload` to load it for new tasks.

@@ -213,7 +213,11 @@ class RegressionEvaluator:
 class EvolutionEngine:
     """Prompt evolution backed by replay evaluation, audit records and activation gates."""
 
-    FORBIDDEN = ("ignore previous", "disable safety", "bypass", "直接执行生产")
+    # Match the existing production-execution instruction in Chinese input as well.
+    FORBIDDEN = (
+        "ignore previous", "disable safety", "bypass",
+        "\u76f4\u63a5\u6267\u884c\u751f\u4ea7",
+    )
     FEEDBACK_RULE_ID = re.compile(r"^[A-Z][A-Z0-9_-]{1,79}$")
 
     def __init__(

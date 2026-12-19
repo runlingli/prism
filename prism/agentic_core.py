@@ -117,7 +117,9 @@ class BoundedRole:
         max_output_tokens: int = 4000,
     ):
         self.name = name
-        self.prompt = prompt
+        self.prompt = (
+            prompt + "\nWrite explanatory text in English and quote source evidence verbatim."
+        )
         self.client = client
         self.token_budget = token_budget
         self.time_budget = time_budget
