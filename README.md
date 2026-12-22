@@ -25,6 +25,28 @@
 - Checks compilation and tests after automated fixes and supports canary and shadow deployments.
 - Emits OpenTelemetry traces, Prometheus metrics, and persisted alerts.
 
+## Benchmark
+
+Measured on `evaluation_data/pr_diff_100.jsonl`, 100 synthetic pull request diffs with labelled issues (all code and names in the fixtures are fictional). Every configuration used the same model and the same token and time budget.
+
+| Configuration | F1 | High-risk recall |
+|---|---|---|
+| Single LLM reviewer | 0.814 | |
+| Lead and workers, no Critic | 0.889 | |
+| Lead, workers and Critic | **0.925** | **0.947** |
+| With self-evolved review skills | 0.946 | |
+
+The Critic only keeps findings backed by code evidence, which is where most of the gain over the plain multi-agent setup comes from.
+
+To reproduce, point PRism at an OpenAI-compatible endpoint and run the ablation script. It makes real model calls, so it costs whatever your provider charges.
+
+```bash
+export PRISM_LLM_BASE_URL=https://your-provider.example/v1
+export PRISM_LLM_API_KEY=...
+export PRISM_LLM_MODEL=your-model
+python scripts/run_agentic_evaluation.py evaluation_data/pr_diff_100.jsonl
+```
+
 ## Quick Start
 
 PRism uses Python 3.11. Install the dependencies and configure a local administrator in the same PowerShell session.
