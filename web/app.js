@@ -596,6 +596,6 @@ fetch(BASE_PATH + "/demo-info").then((r) => (r.ok ? r.json() : null)).then((demo
   form.elements.username.value = demo.username;
   form.elements.password.value = demo.password;
   const hint = $("#login-demo");
-  hint.textContent = "Public demo: the reviewer account is filled in. Diffs are checked by the built-in rule reviewer; do not paste private code.";
+  hint.textContent = "Public demo: the reviewer account is filled in. Do not paste private code.";
   hint.classList.remove("hidden");
 }).catch(() => {});
