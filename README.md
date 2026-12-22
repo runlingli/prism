@@ -1,5 +1,7 @@
 # PRism PR Reviewer
 
+[![CI](https://github.com/runlingli/prism/actions/workflows/ci.yml/badge.svg)](https://github.com/runlingli/prism/actions/workflows/ci.yml)
+
 - Reviews unified diffs and produces structured findings, suggested fixes, and tests.
 - Handles GitHub `pull_request` webhooks for `opened`, `reopened`, and `synchronize`.
 - Coordinates Lead, Security, Correctness and Reliability, and Critic agents.
@@ -38,6 +40,19 @@ $env:PRISM_BOOTSTRAP_ADMIN_PASSWORD = '<replace with a password of at least 10 c
 python -m prism
 ```
 
+On macOS or Linux, the same setup in bash or zsh:
+
+```bash
+python3 -m pip install -r requirements.txt
+
+export PRISM_AUTH_REQUIRED=true
+export PRISM_AUTH_SECRET="$(openssl rand -base64 32)"
+export PRISM_BOOTSTRAP_ADMIN_USERNAME=admin
+export PRISM_BOOTSTRAP_ADMIN_PASSWORD='<replace with a password of at least 10 characters>'
+
+python3 -m prism
+```
+
 Replace the placeholders with your own credentials. These variables apply to the current PowerShell session and its child processes. Restart PRism after changing them. The service can start and respond to health checks before a model is configured. Complete [Model Configuration](#model-configuration) before submitting a review.
 
 PRism creates the bootstrap administrator only if the username is new. Restarting the service preserves existing passwords.
@@ -60,6 +75,17 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/v1/reviews `
     mode = 'agentic'
     diff = "diff --git a/app.py b/app.py`n--- a/app.py`n+++ b/app.py`n@@ -1 +1,2 @@`n+password = 'secret'`n+eval(user_input)"
   } | ConvertTo-Json)
+```
+
+The same request with curl (requires `jq`):
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:8080/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"<your password>"}' | jq -r .access_token)
+curl -s -X POST http://127.0.0.1:8080/v1/reviews \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"repository":"demo/api","pull_request":12,"mode":"agentic","diff":"diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1 +1,2 @@\n+password = '"'"'secret'"'"'\n+eval(user_input)"}'
 ```
 
 Retrieve a task and its report.
