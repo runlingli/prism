@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/runlingli/prism/actions/workflows/ci.yml/badge.svg)](https://github.com/runlingli/prism/actions/workflows/ci.yml)
 
+**Live demo:** [runling.online/prism](https://runling.online/prism/). Sign in with the prefilled demo account to explore the console, task dashboard and reports. The public demo has no model key configured, so it does not run new reviews.
+
 - Reviews unified diffs and produces structured findings, suggested fixes, and tests.
 - Handles GitHub `pull_request` webhooks for `opened`, `reopened`, and `synchronize`.
 - Coordinates Lead, Security, Correctness and Reliability, and Critic agents.
