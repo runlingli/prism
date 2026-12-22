@@ -77,6 +77,15 @@ class AuthManager:
                 default_tenant_id, "admin",
             )
 
+    def add_user(self, username: str, password: str, role: str) -> None:
+        """Create a user in the default tenant if it does not exist yet (used for a shared demo account)."""
+        if role not in ROLE_PERMISSIONS:
+            raise ValueError("unknown role: %s" % role)
+        self.store.create_user(
+            str(uuid.uuid5(uuid.NAMESPACE_URL, "prism:" + username)),
+            username, hash_password(password), self.default_tenant_id, role,
+        )
+
     def login(self, username: str, password: str, tenant_id: str = "") -> Dict[str, object]:
         user = self.store.get_user(username)
         if not user or not user["active"] or not verify_password(password, user["password_hash"]):

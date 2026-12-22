@@ -61,3 +61,6 @@
 @media (max-width: 480px) {
   .login-card { padding: 27px 23px; }
 }
+
+.login-demo { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: #5b6b7f; }
+.login-demo.hidden { display: none; }

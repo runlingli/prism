@@ -102,6 +102,9 @@ class Settings:
     auth_secret: str = ""
     bootstrap_admin_username: str = ""
     bootstrap_admin_password: str = ""
+    demo_username: str = ""        # optional shared reviewer account for a public demo (maintainer role)
+    demo_password: str = ""
+    demo_public: bool = False      # serve the demo account at /demo-info so the login form can prefill it
     default_tenant_id: str = "default"
     session_ttl_seconds: int = 3600
     webhook_max_age_seconds: int = 600
@@ -269,6 +272,9 @@ class Settings:
             auth_secret=os.getenv("PRISM_AUTH_SECRET", ""),
             bootstrap_admin_username=os.getenv("PRISM_BOOTSTRAP_ADMIN_USERNAME", ""),
             bootstrap_admin_password=os.getenv("PRISM_BOOTSTRAP_ADMIN_PASSWORD", ""),
+            demo_username=os.getenv("PRISM_DEMO_USERNAME", ""),
+            demo_password=os.getenv("PRISM_DEMO_PASSWORD", ""),
+            demo_public=_bool("PRISM_DEMO_PUBLIC", False),
             default_tenant_id=os.getenv("PRISM_DEFAULT_TENANT_ID", "default"),
             session_ttl_seconds=_int("PRISM_SESSION_TTL_SECONDS", 3600),
             webhook_max_age_seconds=_int("PRISM_WEBHOOK_MAX_AGE_SECONDS", 600),

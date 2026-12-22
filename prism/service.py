@@ -92,6 +92,8 @@ class ReviewService:
             settings.bootstrap_admin_username, settings.bootstrap_admin_password,
             settings.default_tenant_id,
         )
+        if settings.demo_username and settings.demo_password:
+            self.auth.add_user(settings.demo_username, settings.demo_password, "maintainer")
         self.releases = ReleaseManager(self.store)
         self.alerts = AlertManager(
             self.store, settings.alert_failure_rate, settings.alert_min_samples

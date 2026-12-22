@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b0d10">
   <title>PRism · Code Review Console</title>
   <meta name="description" content="Multi-agent pull request review, automated fixes, and prompt evaluation in PRism.">
-  <link rel="stylesheet" href="/assets/app.css?v=20260805.5">
-  <link rel="stylesheet" href="/assets/login.css?v=20260805">
+  <link rel="stylesheet" href="assets/app.css?v=20260805.5">
+  <link rel="stylesheet" href="assets/login.css?v=20260805">
 </head>
 <body>
   <div class="app-shell">
@@ -274,11 +274,12 @@
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <label>Tenant ID <span class="optional">Optional</span><input name="tenant_id" placeholder="Leave blank for a single tenant"></label>
       <button class="button" type="submit">Sign In</button>
+      <p class="login-demo hidden" id="login-demo"></p>
       <p class="login-error" id="login-error" role="alert"></p>
     </form>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/assets/app.js?v=20261218"></script>
+  <script src="assets/app.js?v=20261218"></script>
 </body>
 </html>

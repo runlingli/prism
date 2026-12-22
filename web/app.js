@@ -1,3 +1,6 @@
+// Works at the site root or under a sub-path such as /prism/ behind a reverse proxy.
+const BASE_PATH = location.pathname.replace(/\/[^/]*$/, "");
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -48,7 +51,7 @@ function formatJson(value) {
 async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  const response = await fetch(path, { ...options, headers });
+  const response = await fetch(BASE_PATH + path, { ...options, headers });
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("json") ? await response.json() : await response.text();
 
@@ -585,3 +588,14 @@ updateDiffStats();
 if (accessToken) $("#logout").classList.remove("hidden");
 show(location.hash.slice(1) || "overview", false);
 loadDashboard();
+
+// Public demo deployments expose a shared reviewer account; prefill it so visitors can try a review.
+fetch(BASE_PATH + "/demo-info").then((r) => (r.ok ? r.json() : null)).then((demo) => {
+  if (!demo || !demo.username) return;
+  const form = $("#login-form");
+  form.elements.username.value = demo.username;
+  form.elements.password.value = demo.password;
+  const hint = $("#login-demo");
+  hint.textContent = "Public demo: the reviewer account is filled in. Diffs are checked by the built-in rule reviewer; do not paste private code.";
+  hint.classList.remove("hidden");
+}).catch(() => {});

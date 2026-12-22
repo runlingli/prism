@@ -127,6 +127,13 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/assets/app.js":
             self._serve_file("app.js")
             return
+        if path == "/demo-info":
+            s = self.service.settings
+            if s.demo_public and s.demo_username and s.demo_password:
+                self._send_json(200, {"username": s.demo_username, "password": s.demo_password})
+            else:
+                self._send_json(404, {"error": "not found"})
+            return
         if path == "/health":
             mode = resolve_mode(
                 None, bool(self.service.llm_config)
