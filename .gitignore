@@ -4,3 +4,7 @@ __pycache__/
 .env
 .pytest_cache/
 
+
+# local evaluation runs and logs stay out of the repo
+output/
+*.log
